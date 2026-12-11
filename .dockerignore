@@ -1,0 +1,8 @@
+node_modules
+.git
+.github
+.idea
+.DS_Store
+subs
+page.html
+deploy
