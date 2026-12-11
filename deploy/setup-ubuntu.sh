@@ -5,6 +5,8 @@
 #   2. Repoyu /opt/turkcealtyazi'ye klonlar (varsa günceller)
 #   3. addon + FlareSolverr'ı docker compose ile başlatır
 #   4. Her dakika GitHub'ı kontrol eden otomatik güncellemeyi (cron) kurar
+#   5. Tailscale Funnel ile evden de erişilebilen sabit bir https adresi açar
+#      (Tailscale'e tarayıcıdan giriş gerekir; istemiyorsan TUNNEL=0)
 #
 # Kullanım (sudo yetkili normal kullanıcıyla, root olarak DEĞİL):
 #   curl -fsSL https://raw.githubusercontent.com/guney45/turkcealtyaziorg-stremio-addon/ubuntu-version/deploy/setup-ubuntu.sh | bash
@@ -80,27 +82,73 @@ EOF
   sudo chmod 644 /etc/cron.d/turkcealtyazi-autodeploy
   echo "Cron kuruldu: /etc/cron.d/turkcealtyazi-autodeploy  (log: $log_file)"
 
-  step "Kontrol"
-  local port ip ok=0
+  step "Yerel kontrol"
+  local port ok=0
   port="$(grep -E '^PORT=' "$app_dir/.env" 2>/dev/null | cut -d= -f2 | tr -d '"' || true)"
   port="${port:-7000}"
   for _ in $(seq 1 30); do
     if curl -fsS "http://127.0.0.1:$port/manifest.json" >/dev/null 2>&1; then ok=1; break; fi
     sleep 2
   done
-  ip="$(hostname -I | awk '{print $1}')"
   (cd "$app_dir" && $docker compose ps)
-
-  if [ "$ok" = 1 ]; then
-    echo
-    echo "Addon çalışıyor."
-    echo "Stremio'ya kurulum linki:  http://$ip:$port/manifest.json"
-    echo "Bu makinenin IP'si değişirse link bozulur: modemden bu makineye sabit IP (DHCP rezervasyonu) ver."
-  else
-    echo "UYARI: http://127.0.0.1:$port/manifest.json 60 sn içinde cevap vermedi." >&2
+  if [ "$ok" != 1 ]; then
+    echo "HATA: http://127.0.0.1:$port/manifest.json 60 sn içinde cevap vermedi." >&2
     echo "Loglar: cd $app_dir && docker compose logs --tail=100" >&2
     exit 1
   fi
+  echo "Addon bu makinede çalışıyor (port $port)."
+
+  if [ "${TUNNEL:-1}" != "1" ]; then
+    echo
+    echo "Tünel atlandı (TUNNEL=0). Sadece aynı ağdan: http://$(hostname -I | awk '{print $1}'):$port/manifest.json"
+    return 0
+  fi
+
+  # Evden (başka ağdan) erişim: Tailscale Funnel bu makineye sabit, herkese açık bir
+  # https://<makine>.<tailnet>.ts.net adresi verir. Dışarı doğru bağlandığı için modemde
+  # port açmak gerekmez ve makinenin yerel IP'si değişse de adres aynı kalır.
+  step "Tailscale Funnel (evden erişim için sabit https adresi)"
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq jq
+  if ! command -v tailscale >/dev/null 2>&1; then
+    curl -fsSL https://tailscale.com/install.sh | sh
+  fi
+  sudo systemctl enable --now tailscaled
+  if [ "$(sudo tailscale status --json 2>/dev/null | jq -r '.BackendState')" != "Running" ]; then
+    echo "Aşağıda çıkacak linki tarayıcıda açıp Tailscale hesabına giriş yap (ücretsiz)."
+    sudo tailscale up
+  fi
+  echo "Funnel açılıyor. Tailscale bir 'enable' linki verirse onu tarayıcıda açıp onayla; script bekler."
+  sudo tailscale funnel --bg "$port"
+
+  local dns public_url
+  dns="$(sudo tailscale status --json | jq -r '.Self.DNSName' | sed 's/\.$//')"
+  public_url="https://$dns"
+
+  # İndirme linkleri bu adresle üretilsin. Bu dosya git'te değil (git reset onu silmez)
+  # ve docker compose onu otomatik okur.
+  cat > "$app_dir/docker-compose.override.yml" <<EOF
+# setup-ubuntu.sh oluşturdu: Tailscale Funnel adresi (git'e eklenmez)
+services:
+  addon:
+    environment:
+      - HOST_URL=$public_url
+EOF
+  (cd "$app_dir" && $docker compose up -d)
+
+  step "Dışarıdan kontrol"
+  ok=0
+  for _ in $(seq 1 30); do
+    if curl -fsS "$public_url/manifest.json" >/dev/null 2>&1; then ok=1; break; fi
+    sleep 3
+  done
+  echo
+  if [ "$ok" = 1 ]; then
+    echo "Addon internetten erişilebilir."
+  else
+    echo "UYARI: $public_url/manifest.json henüz cevap vermedi (ilk sertifika birkaç dakika sürebilir)." >&2
+    echo "Bir süre sonra tekrar dene: curl -I $public_url/manifest.json" >&2
+  fi
+  echo "Stremio'ya (evdeki TV dahil) kurulum linki:  $public_url/manifest.json"
 }
 
 main "$@"
