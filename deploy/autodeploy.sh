@@ -12,8 +12,8 @@ main() {
   set -euo pipefail
   local app_dir branch
   app_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  branch="${BRANCH:-main}"
   cd "$app_dir"
+  branch="${BRANCH:-$(git rev-parse --abbrev-ref HEAD)}"
 
   git fetch -q origin "$branch"
   local local_rev remote_rev

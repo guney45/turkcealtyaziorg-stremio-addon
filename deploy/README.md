@@ -8,8 +8,8 @@ kendiliğinden güncellemek için gereken her şeyi içerir.
 - `docker compose` addon'u ve FlareSolverr'ı başlatır. `restart: unless-stopped` sayesinde
   makine yeniden açıldığında ikisi de otomatik kalkar.
 - `/etc/cron.d/turkcealtyazi-autodeploy` her dakika `deploy/autodeploy.sh`'ı çalıştırır.
-  Script GitHub'daki `main` dalına bakar. Yeni commit varsa kodu çeker, imajı yeniden
-  derler ve konteyneri yeniler. Yani **Mac'ten `main`'e push → en geç ~1 dk sonra sunucu güncel.**
+  Script GitHub'daki `ubuntu-version` dalına bakar. Yeni commit varsa kodu çeker, imajı yeniden
+  derler ve konteyneri yeniler. Yani **Mac'ten `ubuntu-version` dalına push → en geç ~1 dk sonra sunucu güncel.**
 - Dışarıya port açmak, GitHub token'ı ya da webhook gerekmez (repo public, sunucu kendisi çeker).
 
 ## Kurulum (tek komut)
@@ -17,7 +17,7 @@ kendiliğinden güncellemek için gereken her şeyi içerir.
 Sudo yetkisi olan normal kullanıcıyla (root değil):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/guney45/turkcealtyaziorg-stremio-addon/main/deploy/setup-ubuntu.sh | bash
+curl -fsSL https://raw.githubusercontent.com/guney45/turkcealtyaziorg-stremio-addon/ubuntu-version/deploy/setup-ubuntu.sh | bash
 ```
 
 Script tekrar çalıştırılabilir; her şey zaten kuruluysa sadece günceller ve kontrol eder.

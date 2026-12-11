@@ -7,17 +7,17 @@
 #   4. Her dakika GitHub'ı kontrol eden otomatik güncellemeyi (cron) kurar
 #
 # Kullanım (sudo yetkili normal kullanıcıyla, root olarak DEĞİL):
-#   curl -fsSL https://raw.githubusercontent.com/guney45/turkcealtyaziorg-stremio-addon/main/deploy/setup-ubuntu.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/guney45/turkcealtyaziorg-stremio-addon/ubuntu-version/deploy/setup-ubuntu.sh | bash
 # veya repo içinden:
 #   bash deploy/setup-ubuntu.sh
 #
-# Ayarlanabilir: REPO_URL, BRANCH (varsayılan main), APP_DIR (varsayılan /opt/turkcealtyazi)
+# Ayarlanabilir: REPO_URL, BRANCH (varsayılan ubuntu-version), APP_DIR (varsayılan /opt/turkcealtyazi)
 
 main() {
   set -euo pipefail
 
   local repo_url="${REPO_URL:-https://github.com/guney45/turkcealtyaziorg-stremio-addon.git}"
-  local branch="${BRANCH:-main}"
+  local branch="${BRANCH:-ubuntu-version}"
   local app_dir="${APP_DIR:-/opt/turkcealtyazi}"
   local log_file="/var/log/turkcealtyazi-autodeploy.log"
   local user
